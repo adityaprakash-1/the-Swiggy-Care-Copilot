@@ -116,3 +116,96 @@ def train_tfidf_classifier(tickets):
         "y_test": y_test,
         "predictions": predictions,
     }
+
+
+from sklearn.decomposition import TruncatedSVD
+from sklearn.preprocessing import Normalizer
+from sklearn.pipeline import make_pipeline
+
+
+def build_embedding_model():
+    """
+    Build an SVD-based dense text embedding classifier.
+    TF-IDF features are reduced to dense vectors using SVD.
+    """
+    embedding_pipeline = Pipeline([
+        (
+            "tfidf",
+            TfidfVectorizer(
+                ngram_range=(1, 2),
+                max_features=10000,
+                sublinear_tf=True,
+                min_df=1,
+            ),
+        ),
+        (
+            "svd",
+            TruncatedSVD(
+                n_components=100,
+                random_state=42,
+            ),
+        ),
+        ("normalizer", Normalizer()),
+        (
+            "classifier",
+            LogisticRegression(
+                max_iter=2000,
+                class_weight="balanced",
+                random_state=42,
+            ),
+        ),
+    ])
+
+    return embedding_pipeline
+
+
+def train_embedding_classifier(tickets):
+    """Train and evaluate the SVD-based text embedding classifier."""
+    X = tickets["ticket_text_clean"]
+    y = tickets["category"]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.20,
+        random_state=42,
+        stratify=y,
+    )
+
+    model = build_embedding_model()
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+
+    accuracy = accuracy_score(y_test, predictions)
+
+    report = classification_report(
+        y_test,
+        predictions,
+        zero_division=0,
+    )
+
+    matrix = confusion_matrix(
+        y_test,
+        predictions,
+        labels=model.classes_,
+    )
+
+    errors = pd.DataFrame({
+        "ticket_text": X_test.reset_index(drop=True),
+        "actual_category": y_test.reset_index(drop=True),
+        "predicted_category": predictions,
+    })
+
+    errors = errors[
+        errors["actual_category"] != errors["predicted_category"]
+    ]
+
+    return {
+        "model": model,
+        "accuracy": accuracy,
+        "report": report,
+        "confusion_matrix": matrix,
+        "errors": errors,
+    }
+
