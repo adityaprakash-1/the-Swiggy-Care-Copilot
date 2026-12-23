@@ -1,34 +1,49 @@
 
-"""FastAPI application for the Swiggy Care Copilot."""
+"""FastAPI application for Swiggy Care Copilot."""
 
+from pathlib import Path
+
+import joblib
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from src.agent import create_agent
+from src.predict import predict_one
+from src.text import clean_text
 
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+TICKET_MODEL_PATH = (
+    PROJECT_ROOT
+    / "models"
+    / "trained"
+    / "ticket_tfidf_model.joblib"
+)
+
+MODEL_VERSION = "tuned_logistic_regression"
 
 app = FastAPI(
     title="Swiggy Care Copilot API",
     description="Policy-grounded customer support assistant.",
-    version="1.0.0"
+    version="1.0.0",
 )
 
-# Create one agent instance for the running application.
+# One agent instance maintains memory across requests.
 agent = create_agent()
 
 
-class ChatRequest(BaseModel):
-    """Request schema for customer chat."""
+class AskRequest(BaseModel):
+    """Request schema for the customer support agent."""
 
-    conversation_id: str = Field(
-        min_length=1,
-        max_length=100
-    )
-    message: str = Field(
-        min_length=1,
-        max_length=2000
-    )
+    session_id: str = Field(min_length=1, max_length=100)
+    message: str = Field(min_length=1, max_length=2000)
     order_id: str | None = None
+
+
+class TriageRequest(BaseModel):
+    """Request schema for ticket classification."""
+
+    ticket_text: str = Field(min_length=1, max_length=5000)
 
 
 @app.get("/")
@@ -36,58 +51,116 @@ def root():
     """Welcome endpoint."""
     return {
         "message": "Welcome to Swiggy Care Copilot API",
-        "docs": "/docs"
+        "docs": "/docs",
     }
 
 
 @app.get("/health")
 def health_check():
-    """Check API health."""
+    """Return API health and current risk model version."""
     return {
         "status": "healthy",
-        "service": "Swiggy Care Copilot"
+        "service": "Swiggy Care Copilot",
+        "model_version": MODEL_VERSION,
     }
 
 
-@app.post("/chat")
-def chat(request: ChatRequest):
-    """Process a customer message through the care agent."""
+@app.post("/predict-risk")
+def predict_risk(payload: dict):
+    """Predict refund risk using the saved champion model."""
+
+    customer_id = payload.get("customer_id")
+
+    if not customer_id or not str(customer_id).strip():
+        raise HTTPException(
+            status_code=422,
+            detail="customer_id is required.",
+        )
 
     try:
-        result = agent.process_message(
-            conversation_id=request.conversation_id,
-            message=request.message,
-            order_id=request.order_id
-        )
-
-        return result
+        result = predict_one(payload)
+        return {
+            "customer_id": str(customer_id),
+            **result,
+        }
 
     except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=422, detail=str(error))
+
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error))
 
     except Exception:
         raise HTTPException(
             status_code=500,
-            detail="An internal error occurred while processing the request."
+            detail="Risk prediction failed.",
         )
 
 
-@app.get("/conversation/{conversation_id}")
-def get_conversation(conversation_id: str):
-    """Retrieve the stored conversation history."""
+@app.post("/triage")
+def triage_ticket(request: TriageRequest):
+    """Classify a customer support ticket."""
 
-    history = agent.memory.get_history(conversation_id)
+    try:
+        if not TICKET_MODEL_PATH.exists():
+            raise HTTPException(
+                status_code=503,
+                detail="Ticket classification model is unavailable.",
+            )
 
-    if not history:
+        model = joblib.load(TICKET_MODEL_PATH)
+        cleaned_text = clean_text(request.ticket_text)
+
+        if not cleaned_text:
+            raise HTTPException(
+                status_code=422,
+                detail="Ticket text is empty after cleaning.",
+            )
+
+        probabilities = model.predict_proba([cleaned_text])[0]
+        predicted_index = probabilities.argmax()
+        category = str(model.classes_[predicted_index])
+        confidence = float(probabilities[predicted_index])
+
+        return {
+            "category": category,
+            "confidence": confidence,
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
         raise HTTPException(
-            status_code=404,
-            detail="Conversation not found."
+            status_code=500,
+            detail="Ticket classification failed.",
         )
 
-    return {
-        "conversation_id": conversation_id,
-        "history": history
-    }
+
+@app.post("/ask")
+def ask_agent(request: AskRequest):
+    """Send a message to the customer support agent."""
+
+    try:
+        result = agent.process_message(
+            conversation_id=request.session_id,
+            message=request.message,
+            order_id=request.order_id,
+        )
+
+        return {
+            "session_id": request.session_id,
+            "answer": result["response"],
+            "trace": result.get("trace", []),
+            "retrieved_policies": result.get("retrieved_policies", []),
+            "tool_results": result.get("tool_results", {}),
+        }
+
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An internal error occurred while processing the request.",
+        )
