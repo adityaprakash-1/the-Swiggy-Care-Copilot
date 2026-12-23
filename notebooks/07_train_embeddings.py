@@ -1,103 +1,110 @@
 
 from pathlib import Path
 import sys
-import joblib
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.text import train_embedding_classifier
+from src.text import train_tfidf_classifier
+from src.minilm_classifier import train_minilm_classifier
 
-
+# File paths
 data_path = ROOT / "data" / "processed" / "tickets_cleaned.csv"
-model_path = ROOT / "models" / "trained" / "ticket_embedding_model.joblib"
+model_path = ROOT / "models" / "trained" / "ticket_minilm_mlp.pt"
+error_path = ROOT / "data" / "processed" / "ticket_classification_errors.csv"
 report_path = ROOT / "docs" / "text_embedding_report.md"
 
+# Load data
 tickets = pd.read_csv(data_path)
 
-print("Dataset shape:", tickets.shape)
-print("\nTraining SVD-based text embedding model...")
+print("Dataset:", tickets.shape)
+print("Categories:", tickets["category"].nunique())
 
-results = train_embedding_classifier(tickets)
+# Train TF-IDF baseline
+print("\n1. Training TF-IDF baseline...")
+tfidf = train_tfidf_classifier(tickets)
 
-print("\nEmbedding model accuracy:")
-print(round(results["accuracy"], 4))
+print("TF-IDF accuracy:", round(tfidf["accuracy"], 4))
 
+# Train MiniLM + PyTorch MLP
+print("\n2. Training MiniLM + PyTorch MLP...")
+print("The first run may download the pretrained model.")
+
+minilm = train_minilm_classifier(tickets, epochs=40)
+
+print("\nMiniLM accuracy:", round(minilm["accuracy"], 4))
 print("\nClassification report:")
-print(results["report"])
+print(minilm["report"])
 
 print("\nConfusion matrix:")
-print(results["confusion_matrix"])
+print(minilm["confusion_matrix"])
 
-print("\nNumber of misclassified tickets:", len(results["errors"]))
-
-if not results["errors"].empty:
-    print("\nMisclassified ticket examples:")
-    print(results["errors"].head(10).to_string(index=False))
-
+# Save model and errors
 model_path.parent.mkdir(parents=True, exist_ok=True)
-joblib.dump(results["model"], model_path)
+error_path.parent.mkdir(parents=True, exist_ok=True)
+report_path.parent.mkdir(parents=True, exist_ok=True)
 
-error_path = ROOT / "data" / "processed" / "ticket_classification_errors.csv"
-results["errors"].to_csv(error_path, index=False)
+torch.save(minilm["model"], model_path)
+minilm["errors"].to_csv(error_path, index=False)
 
-tfidf_report_path = ROOT / "docs" / "text_report.md"
+# Generate report
+report = f"""# Part C: Text Classification
 
-if tfidf_report_path.exists():
-    tfidf_report = tfidf_report_path.read_text(encoding="utf-8")
-else:
-    tfidf_report = "# TF-IDF Report\n\nReport not found.\n"
-
-report = f"""# Ticket Classification: Embedding Model
-
-## SVD-based Text Embeddings
-
-- Dataset size: {len(tickets)}
+## Dataset
+- Total tickets: {len(tickets)}
 - Categories: {tickets['category'].nunique()}
-- Train/test split: 80% / 20%
+- Train/test split: 80/20
 - Random state: 42
-- Accuracy: {results['accuracy']:.4f}
-- Misclassified tickets: {len(results['errors'])}
+- Training examples: {minilm['train_size']}
+- Testing examples: {minilm['test_size']}
 
-## Classification Metrics
+## TF-IDF Baseline
+- Model: TF-IDF + Logistic Regression
+- Accuracy: {tfidf['accuracy']:.4f}
 
-{results['report']}
+### Classification Report
+{tfidf['report']}
 
-## Confusion Matrix
+## MiniLM + PyTorch
+- Pretrained model: {minilm['model']['model_name']}
+- Embedding dimension: {minilm['embedding_dimension']}
+- Classifier: PyTorch MLP
+- Hidden layers: 128 and 64 neurons
+- Optimizer: Adam
+- Epochs: 40
+- Accuracy: {minilm['accuracy']:.4f}
 
+### Classification Report
+{minilm['report']}
+
+### Confusion Matrix
 ```text
-{results['confusion_matrix']}
+{minilm['confusion_matrix']}
 ```
 
-## Method
+## Model Comparison
 
-TF-IDF features are transformed into dense 100-dimensional vectors
-using Truncated SVD, followed by normalization and Logistic Regression.
-
-This is a lightweight SVD-based embedding approach, not a
-pretrained transformer sentence embedding model.
+| Model | Accuracy |
+|---|---:|
+| TF-IDF + Logistic Regression | {tfidf['accuracy']:.4f} |
+| MiniLM + PyTorch MLP | {minilm['accuracy']:.4f} |
 
 ## Error Analysis
-
-See `data/processed/ticket_classification_errors.csv`
-for individual misclassified tickets.
-
-## Comparison
-
-The TF-IDF model achieved 0.9611 accuracy on the same
-train/test split.
-
-The embedding model achieved {results['accuracy']:.4f} accuracy.
+- Misclassified tickets: {len(minilm['errors'])}
+- Detailed errors: `data/processed/ticket_classification_errors.csv`
 
 ## Limitations
-
-The dataset is synthetic. Results require validation on real tickets.
-SVD embeddings may lose useful information during dimensionality reduction.
+The dataset is synthetic and balanced. Results require validation
+on real customer-support tickets before production use.
+MiniLM embeddings are pretrained; the MLP classifier is trained
+on this project's ticket dataset.
 """
 
 report_path.write_text(report, encoding="utf-8")
 
-print("\nModel saved to:", model_path)
-print("Error analysis saved to:", error_path)
-print("Report saved to:", report_path)
+print("\nSaved model:", model_path)
+print("Saved errors:", error_path)
+print("Saved report:", report_path)
+print("\nPart C training completed.")
