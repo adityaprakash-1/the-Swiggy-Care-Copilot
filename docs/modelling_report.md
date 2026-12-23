@@ -9,7 +9,7 @@
 ## Tuned model
 
 - Model: Tuned Logistic Regression
-- Best parameters: `{'classifier__C': 0.1}`
+- Best parameters: `{'classifier__alpha': 10.0}`
 
 ## Model metrics
 

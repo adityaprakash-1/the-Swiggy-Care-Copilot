@@ -11,8 +11,11 @@ if str(ROOT) not in sys.path:
 
 import pandas as pd
 
-from src.train import train_models, save_models
-
+from src.train import (
+    train_models,
+    save_models,
+    evaluate_group_fairness,
+)
 
 def main():
     data_path = ROOT / "data" / "processed" / "orders_features.csv"
@@ -24,6 +27,22 @@ def main():
     print("Dataset shape:", data.shape)
 
     results, trained_models, thresholds, best_params = train_models(data)
+    fairness_results = evaluate_group_fairness(
+        data,
+        trained_models["tuned_logistic_regression"],
+        threshold=0.5,
+    )
+
+    fairness_path = ROOT / "docs" / "fairness_report.md"
+    fairness_path.write_text(
+        "# Group Fairness Evaluation\n\n"
+        "Performance comparisons across customer groups.\n\n"
+        + fairness_results.round(4).to_markdown(index=False),
+        encoding="utf-8",
+    )
+
+    print("\nFairness evaluation:")
+    print(fairness_results.round(3).to_string(index=False))
 
     save_models(trained_models, str(model_dir))
 
