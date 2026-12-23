@@ -116,3 +116,64 @@ def create_policy_retriever(path=POLICY_PATH):
     index = build_policy_index(chunks)
 
     return chunks, index
+
+
+def evaluate_retrieval(queries, chunks, top_k_values=(1, 3)):
+    """Compare unigram and unigram-bigram TF-IDF retrieval."""
+
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    documents = [
+        f"{chunk['title']} {chunk['text']}"
+        for chunk in chunks
+    ]
+
+    methods = {
+        "unigram": TfidfVectorizer(
+            ngram_range=(1, 1),
+            stop_words="english"
+        ),
+        "unigram_bigram": TfidfVectorizer(
+            ngram_range=(1, 2),
+            stop_words="english"
+        )
+    }
+
+    evaluation_results = []
+
+    for method_name, vectorizer in methods.items():
+        document_matrix = vectorizer.fit_transform(documents)
+
+        for top_k in top_k_values:
+            correct = 0
+
+            for item in queries:
+                query_vector = vectorizer.transform([item["query"]])
+
+                scores = cosine_similarity(
+                    query_vector,
+                    document_matrix
+                ).flatten()
+
+                ranked_indices = scores.argsort()[::-1][:top_k]
+
+                retrieved_ids = [
+                    chunks[index]["policy_id"]
+                    for index in ranked_indices
+                ]
+
+                if item["expected_policy"] in retrieved_ids:
+                    correct += 1
+
+            accuracy = correct / len(queries) if queries else 0
+
+            evaluation_results.append({
+                "method": method_name,
+                "top_k": top_k,
+                "correct": correct,
+                "total": len(queries),
+                "accuracy": accuracy
+            })
+
+    return evaluation_results
