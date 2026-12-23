@@ -17,6 +17,8 @@ The project uses synthetic data for demonstration. It does not connect to Swiggy
 - Python 3.14.3
 - Pandas and NumPy
 - Scikit-learn
+- PyTorch
+- Sentence Transformers (MiniLM)
 - Joblib
 - FastAPI and Uvicorn
 - TF-IDF and cosine similarity
@@ -30,14 +32,21 @@ swiggy-care-copilot/
 ├── data/
 │   ├── raw/
 │   └── processed/
+│       ├── tickets_cleaned.csv
+│       └── ticket_classification_errors.csv
 │
 ├── docs/
 │   ├── api_log.md
 │   ├── eda_findings.md
-│   └── model_card.md
+│   ├── model_card.md
+│   ├── text_report.md
+│   ├── text_embedding_report.md
+│   └── bow_tfidf_statistics.md
 │
 ├── models/
 │   └── trained/
+│       ├── ticket_tfidf_model.joblib
+│       └── ticket_minilm_mlp.pt
 │
 ├── notebooks/
 │   ├── 01_data_audit.py
@@ -46,15 +55,18 @@ swiggy-care-copilot/
 │   ├── 04_refund_risk.py
 │   ├── 05_ticket_classification.py
 │   ├── 06_policy_retrieval.py
-│   └── 07_train_embeddings.py
+│   ├── 07_train_embeddings.py
+│   └── 08_bow_tfidf_statistics.py
 │
 ├── src/
 │   ├── __init__.py
 │   ├── agent.py
 │   ├── data_processing.py
 │   ├── features.py
+│   ├── minilm_classifier.py
 │   ├── predict.py
 │   ├── segments.py
+│   ├── text.py
 │   └── train.py
 │
 ├── app.py
@@ -102,7 +114,29 @@ Interactive API documentation:
 
 `http://127.0.0.1:8000/docs`
 
-The scripts in the `notebooks/` directory contain the individual project stages, including data auditing, analysis, segmentation, refund-risk modelling, ticket classification, and policy retrieval.
+The scripts in the `notebooks/` directory contain individual project stages, including data auditing, analysis, segmentation, refund-risk modelling, ticket classification, policy retrieval, and text embedding experiments.
+
+### Running Part C experiments
+
+Train the TF-IDF classifier:
+
+```powershell
+python .\notebooks\06_train_tfidf.py
+```
+
+Train and evaluate MiniLM with a PyTorch MLP:
+
+```powershell
+python .\notebooks\07_train_embeddings.py
+```
+
+Generate Bag-of-Words and manual TF-IDF statistics:
+
+```powershell
+python .\notebooks\08_bow_tfidf_statistics.py
+```
+
+The MiniLM experiment downloads the pretrained model on its first run. Internet access is required for that initial download.
 
 ## API Endpoints
 
@@ -190,12 +224,39 @@ Further model comparisons, five-fold cross-validation, hyperparameter search, co
 
 ### Part C — Text Classification
 
-- Prepared support-ticket text for classification.
-- Implemented a TF-IDF-based ticket classification pipeline.
-- Evaluated sample ticket predictions.
-- Recorded prediction examples.
+- Cleaned and preprocessed customer-support ticket text.
+- Implemented Bag-of-Words statistics using Python token counters.
+- Calculated document frequency and manual TF-IDF values.
+- Trained a TF-IDF + Logistic Regression baseline classifier.
+- Generated pretrained MiniLM embeddings using `sentence-transformers/all-MiniLM-L6-v2`.
+- Trained a PyTorch MLP classifier using 384-dimensional MiniLM embeddings.
+- Evaluated both classifiers using an 80/20 stratified train/test split.
+- Generated classification reports and confusion matrices.
+- Saved misclassified ticket examples for error analysis.
 
-The current documented TF-IDF implementation should not be considered proof that the required MiniLM embedding and PyTorch MLP experiments are complete.
+#### Classification Results
+
+The dataset contains 900 synthetic support tickets across six categories.
+
+| Model | Accuracy |
+|---|---:|
+| TF-IDF + Logistic Regression | 96.11% |
+| MiniLM + PyTorch MLP | 97.22% |
+
+MiniLM achieved 1.11 percentage points higher accuracy than the TF-IDF baseline on the held-out test set.
+
+The MiniLM model was evaluated on 180 test examples, with five misclassified tickets.
+
+#### Part C Reports and Artifacts
+
+- `docs/text_report.md`
+- `docs/text_embedding_report.md`
+- `docs/bow_tfidf_statistics.md`
+- `data/processed/ticket_classification_errors.csv`
+- `models/trained/ticket_tfidf_model.joblib`
+- `models/trained/ticket_minilm_mlp.pt`
+
+The dataset is synthetic and balanced. These results should not be interpreted as production performance.
 
 ### Part D — Policy Retrieval
 
@@ -240,6 +301,8 @@ The following are observed example results from local tests. They are not aggreg
 | Invalid ticket input | Returned HTTP 422 |
 | Individual prediction benchmark | Approximately 42.61 ms average |
 | Batch prediction benchmark | 4,000 rows in approximately 0.101 seconds |
+| TF-IDF ticket classification | 96.11% accuracy |
+| MiniLM ticket classification | 97.22% accuracy |
 
 The individual and batch benchmark figures are local prediction-function measurements, not production API latency measurements.
 
@@ -253,7 +316,9 @@ Detailed examples and test observations are documented in `docs/api_log.md`.
 
 The refund-risk model is intended as a demonstration of how order and customer features could help prioritise customer-support cases.
 
-It is not intended to automatically approve or reject customer refunds.
+The ticket classifier is intended to demonstrate automated categorisation of customer-support messages.
+
+Neither model is intended to make final customer refund decisions without human review.
 
 ### Data
 
@@ -263,17 +328,21 @@ It is not intended to automatically approve or reject customer refunds.
 
 ### Model Output
 
-The prediction pipeline returns:
+The refund-risk prediction pipeline returns:
 
 - Refund-risk probability.
 - Decision threshold.
 - High-risk classification.
 
+The ticket classification pipeline predicts one of the available support-ticket categories.
+
 ### Evaluation
 
-Example prediction and benchmark results are documented in this README and `docs/api_log.md`.
+The TF-IDF and MiniLM ticket classifiers were evaluated using a stratified 80/20 train/test split.
 
-Complete comparative model metrics and fairness results require further verification.
+The MiniLM + PyTorch MLP achieved 97.22% accuracy, compared with 96.11% for the TF-IDF baseline.
+
+Complete comparative refund-risk model metrics and fairness results require further verification.
 
 ### Limitations
 
@@ -302,7 +371,7 @@ These are proposed monitoring practices and are not currently an automated produ
 
 Trained model artefacts are stored in the `models/trained/` directory.
 
-The current project uses saved model files for inference.
+The current project uses saved model files for inference and experimentation.
 
 A production-ready implementation should maintain explicit model versions, record training configurations, preserve evaluation results, and support rollback to a previously validated model.
 
@@ -331,8 +400,7 @@ A production-ready implementation should maintain explicit model versions, recor
 
 ## Future Improvements
 
-- Implement and evaluate additional machine-learning models.
-- Add MiniLM embeddings and a PyTorch text-classification model.
+- Implement and evaluate additional refund-risk machine-learning models.
 - Improve semantic policy retrieval using transformer-based embeddings.
 - Implement complete short-term and long-term agent memory.
 - Expand automated scenario and API testing.
@@ -345,4 +413,6 @@ A production-ready implementation should maintain explicit model versions, recor
 
 Swiggy Care Copilot demonstrates an integrated customer-support analytics workflow combining data processing, machine learning, text classification, policy retrieval, an AI-assisted agent, and API development.
 
-The project provides a foundation for further experimentation in intelligent customer-support automation while highlighting the importance of model evaluation, responsible AI, and human oversight.
+The project includes both traditional TF-IDF classification and a pretrained MiniLM embedding model with a PyTorch classifier.
+
+It provides a foundation for further experimentation in intelligent customer-support automation while highlighting the importance of model evaluation, responsible AI, and human oversight.
