@@ -1,29 +1,16 @@
 # Swiggy Care Copilot
 
-## Author
+**Author:** Aditya Prakash
 
-**Aditya Prakash**
-
-GitHub: https://github.com/adityaprakash-1
-
-An end-to-end customer support analytics and AI-assisted support project built using Python. The project analyses order and customer data, predicts refund risk, classifies support tickets, retrieves relevant support policies, and exposes the functionality through a FastAPI application.
-
-The project uses synthetic data for demonstration. It does not connect to Swiggy's production systems or process real customer information.
+**GitHub:** https://github.com/adityaprakash-1
 
 ## Project Overview
 
-Swiggy Care Copilot combines data analytics, machine learning, natural language processing, and a customer support agent workflow.
+Swiggy Care Copilot is an end-to-end customer support analytics and AI-assisted support prototype built using Python.
 
-The project includes:
+It combines order and customer data analysis, customer segmentation, refund-risk prediction, support-ticket classification, policy retrieval, and a FastAPI application.
 
-- Order data cleaning and exploratory data analysis.
-- Customer segmentation.
-- Refund-risk prediction.
-- Model training and evaluation.
-- Support-ticket classification.
-- Policy retrieval using TF-IDF.
-- A conversational support agent with basic conversation memory.
-- FastAPI endpoints for accessing the system.
+The project uses synthetic data for demonstration. It does not connect to Swiggy's production systems or process real customer information.
 
 ## Technology Stack
 
@@ -31,8 +18,7 @@ The project includes:
 - Pandas and NumPy
 - Scikit-learn
 - Joblib
-- FastAPI
-- Uvicorn
+- FastAPI and Uvicorn
 - TF-IDF and cosine similarity
 - Matplotlib and Seaborn
 
@@ -80,14 +66,12 @@ swiggy-care-copilot/
 
 ### 1. Clone the repository
 
-```bash
+```powershell
 git clone https://github.com/adityaprakash-1/swiggy-care-copilot.git
 cd swiggy-care-copilot
 ```
 
 ### 2. Create and activate a virtual environment
-
-Windows PowerShell:
 
 ```powershell
 python -m venv venv
@@ -102,11 +86,9 @@ pip install -r requirements.txt
 
 ## Running the Project
 
-Run the project scripts from the repository root directory.
+Run all commands from the repository root directory.
 
-The `notebooks` directory contains the individual project stages, including data auditing, analysis, segmentation, refund-risk modelling, ticket classification, policy retrieval, and text-model experiments.
-
-To start the API:
+Start the API:
 
 ```powershell
 uvicorn app:app --reload
@@ -120,23 +102,23 @@ Interactive API documentation:
 
 `http://127.0.0.1:8000/docs`
 
+The scripts in the `notebooks/` directory contain the individual project stages, including data auditing, analysis, segmentation, refund-risk modelling, ticket classification, and policy retrieval.
+
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | Welcome message |
-| GET | `/health` | API health and model version |
-| POST | `/predict-risk` | Predict refund risk for an order |
-| POST | `/triage` | Classify a customer support ticket |
-| POST | `/ask` | Ask the customer support agent a question |
+| GET | `/` | Returns the welcome response |
+| GET | `/health` | Returns service health and model version |
+| POST | `/predict-risk` | Predicts refund risk using order features |
+| POST | `/triage` | Classifies a customer support ticket |
+| POST | `/ask` | Processes a customer-support question |
 
-### Example: Refund-risk prediction
+### Example: Ticket Classification
 
-Send a POST request to `/predict-risk` with the required order features and customer ID.
+POST `/triage`
 
-### Example: Ticket classification
-
-Send a POST request to `/triage`:
+Request:
 
 ```json
 {
@@ -144,9 +126,13 @@ Send a POST request to `/triage`:
 }
 ```
 
-### Example: Ask the support agent
+The endpoint returns the predicted ticket category and confidence.
 
-Send a POST request to `/ask`:
+### Example: Customer Support Question
+
+POST `/ask`
+
+Request:
 
 ```json
 {
@@ -156,7 +142,13 @@ Send a POST request to `/ask`:
 }
 ```
 
-For an order-related query, provide an order ID:
+The agent retrieves relevant support policies and generates a response.
+
+### Example: Order-related Question
+
+POST `/ask`
+
+Request:
 
 ```json
 {
@@ -166,6 +158,16 @@ For an order-related query, provide an order ID:
 }
 ```
 
+The agent performs order-related lookups and returns the response, tool results, and action trace.
+
+### Example: Refund-risk Prediction
+
+POST `/predict-risk`
+
+The endpoint accepts a customer ID and the required order features used by the prediction pipeline.
+
+Refer to the FastAPI interactive documentation at `/docs` for the complete request schema.
+
 ## Implementation Details
 
 ### Part A — Data Processing and Analysis
@@ -173,78 +175,174 @@ For an order-related query, provide an order ID:
 - Audited the source datasets.
 - Inspected missing values, duplicates, and data distributions.
 - Cleaned order data and engineered features.
-- Documented exploratory data analysis findings.
+- Performed exploratory data analysis.
+- Documented findings in `docs/eda_findings.md`.
 
 ### Part B — Customer Analytics and Refund-risk Modelling
 
-- Built a customer segmentation pipeline.
+- Implemented a customer segmentation pipeline.
 - Trained refund-risk prediction models.
 - Compared model performance and prediction thresholds.
 - Saved trained model artefacts for inference.
+- Implemented individual and batch prediction functionality.
+
+Further model comparisons, five-fold cross-validation, hyperparameter search, cost-based threshold selection, fairness evaluation, and model versioning require additional verification against the assignment rubric.
 
 ### Part C — Text Classification
 
 - Prepared support-ticket text for classification.
-- Built a TF-IDF-based ticket classification pipeline.
-- Evaluated text-classification predictions.
+- Implemented a TF-IDF-based ticket classification pipeline.
+- Evaluated sample ticket predictions.
+- Recorded prediction examples.
+
+The current documented TF-IDF implementation should not be considered proof that the required MiniLM embedding and PyTorch MLP experiments are complete.
 
 ### Part D — Policy Retrieval
 
-- Prepared support policy documents for retrieval.
+- Prepared support policy documents.
 - Implemented TF-IDF-based policy retrieval.
 - Used cosine similarity to identify relevant policies.
+- Connected retrieved policies to the customer-support workflow.
+
+This is a lightweight retrieval implementation rather than a complete transformer-embedding-based RAG system.
 
 ### Part E — Customer Support Agent
 
-- Implemented customer support tools and basic conversation memory.
-- Connected policy retrieval and tools through an agent workflow.
-- Added action traces for policy retrieval and order-related tool execution.
-- Included order lookup, customer lookup, and refund-information checks.
+- Implemented a customer-support agent workflow.
+- Connected policy retrieval with order-related tools.
+- Added basic conversation memory.
+- Recorded action traces for policy retrieval and order-related tool execution.
+- Implemented order lookup, customer lookup, and refund-information checks.
+
+Advanced memory management, all required tools, and the complete scenario-testing requirements need further verification.
 
 ### Part F — API and Integration
 
-- Built a FastAPI application.
-- Added health, risk-prediction, ticket-triage, and agent-query endpoints.
+- Developed a FastAPI application.
+- Implemented health, risk-prediction, ticket-triage, and agent-query endpoints.
 - Added request validation.
-- Tested the API endpoints.
-- Recorded API tests and benchmark results in `docs/api_log.md`.
+- Tested the main API workflows.
+- Recorded example tests and benchmark results in `docs/api_log.md`.
 
-## Testing and Results
+## Results Summary
 
-The following API functionality was tested:
+The following are observed example results from local tests. They are not aggregate model evaluation scores.
 
-- `/health` returned the service health status and model version.
-- `/triage` successfully classified a sample delayed-order ticket.
-- `/predict-risk` returned a risk probability and high-risk prediction.
-- `/ask` retrieved relevant refund policies.
-- `/ask` also executed order-related tools and returned an action trace.
-- An empty ticket-text request was rejected with HTTP 422 validation.
+| Experiment | Observed result |
+|---|---|
+| Health endpoint | Returned healthy status |
+| Ticket triage | Predicted `late_delivery` for a sample delayed-order ticket |
+| Ticket confidence | Approximately 0.6403 |
+| Refund-risk prediction | Approximately 0.6727 for one tested order |
+| Tested prediction threshold | 0.5 |
+| Policy retrieval | Retrieved relevant refund-policy documents |
+| Agent workflow | Executed order lookup and related tool actions |
+| Invalid ticket input | Returned HTTP 422 |
+| Individual prediction benchmark | Approximately 42.61 ms average |
+| Batch prediction benchmark | 4,000 rows in approximately 0.101 seconds |
 
-A local prediction benchmark was also performed for individual and batch predictions. The recorded results and testing details are available in `docs/api_log.md`.
+The individual and batch benchmark figures are local prediction-function measurements, not production API latency measurements.
+
+Aggregate macro-F1, five-fold cross-validation results, retrieval Hit@1/Hit@3, and fairness metrics should only be reported after the corresponding experiments have been completed and verified.
+
+Detailed examples and test observations are documented in `docs/api_log.md`.
+
+## Model Card
+
+### Intended Use
+
+The refund-risk model is intended as a demonstration of how order and customer features could help prioritise customer-support cases.
+
+It is not intended to automatically approve or reject customer refunds.
+
+### Data
+
+- Uses synthetic order, customer, and support-ticket data.
+- Does not use real Swiggy customer records.
+- Predictions depend on the quality and representativeness of the available synthetic dataset.
+
+### Model Output
+
+The prediction pipeline returns:
+
+- Refund-risk probability.
+- Decision threshold.
+- High-risk classification.
+
+### Evaluation
+
+Example prediction and benchmark results are documented in this README and `docs/api_log.md`.
+
+Complete comparative model metrics and fairness results require further verification.
+
+### Limitations
+
+- Synthetic data may not represent real customer behaviour.
+- Model predictions may contain false positives and false negatives.
+- Model performance may change with different data distributions.
+- The current implementation is a demonstration prototype.
+
+### Human Oversight
+
+Refund-risk predictions should be treated as decision-support information only. A human support representative should review important refund decisions.
+
+## Monitoring and Retraining
+
+A production deployment would require continuous monitoring of the following signals:
+
+1. **Model performance:** Monitor precision, recall, F1-score, and false-positive rates using newly labelled data.
+2. **Data quality and drift:** Monitor missing values, unexpected feature distributions, and changes in customer or order patterns.
+3. **API performance:** Monitor response latency, error rates, and service availability.
+
+Retraining should be considered when model performance deteriorates, significant data drift is detected, or sufficient new labelled data becomes available.
+
+These are proposed monitoring practices and are not currently an automated production monitoring system.
+
+## Model Versioning
+
+Trained model artefacts are stored in the `models/trained/` directory.
+
+The current project uses saved model files for inference.
+
+A production-ready implementation should maintain explicit model versions, record training configurations, preserve evaluation results, and support rollback to a previously validated model.
+
+## Responsible AI Checklist
+
+| Responsible AI requirement | Current status |
+|---|---|
+| Use of synthetic demonstration data | Implemented |
+| Avoid using real customer personal information | Followed in the demonstration |
+| Human oversight for refund decisions | Documented |
+| Acknowledge model limitations | Documented |
+| Monitor model performance | Proposed |
+| Evaluate fairness across customer groups | Requires further verification |
+| Protect API access with authentication | Not implemented |
+| Monitor data drift and retraining triggers | Proposed |
 
 ## Limitations
 
 - The datasets are synthetic and are not connected to live Swiggy systems.
 - The support agent uses a mock response-generation workflow rather than a production LLM.
 - Policy retrieval uses TF-IDF rather than a production semantic-search service.
-- Conversation memory is basic and limited to recent messages.
+- Conversation memory is basic and limited.
 - Refund-risk predictions depend on the available training data and model quality.
 - The system is a demonstration prototype and should not independently approve or reject customer refunds.
-
-## Responsible AI Considerations
-
-- Synthetic data is used for demonstration.
-- Predictions should support human decision-making rather than replace it.
-- High-risk cases should be reviewed by a human support representative.
-- Model performance and prediction errors should be monitored.
-- Customer data should be protected before any real-world deployment.
+- Production deployment would require additional security, monitoring, validation, and scalability work.
 
 ## Future Improvements
 
-- Integrate a production-grade language model.
-- Improve semantic retrieval using transformer-based embeddings.
-- Introduce persistent conversation memory.
-- Improve model validation and monitoring.
+- Implement and evaluate additional machine-learning models.
+- Add MiniLM embeddings and a PyTorch text-classification model.
+- Improve semantic policy retrieval using transformer-based embeddings.
+- Implement complete short-term and long-term agent memory.
+- Expand automated scenario and API testing.
+- Introduce explicit model versioning and rollback.
 - Add authentication and production-grade API security.
 - Evaluate API latency under realistic workloads.
 - Integrate with authorised live order and customer-support systems.
+
+## Conclusion
+
+Swiggy Care Copilot demonstrates an integrated customer-support analytics workflow combining data processing, machine learning, text classification, policy retrieval, an AI-assisted agent, and API development.
+
+The project provides a foundation for further experimentation in intelligent customer-support automation while highlighting the importance of model evaluation, responsible AI, and human oversight.
