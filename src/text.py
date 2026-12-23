@@ -2,44 +2,34 @@
 import re
 import pandas as pd
 
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+)
+
 
 def clean_text(text):
-    """
-    Normalize a customer-support ticket.
-
-    Steps:
-    1. Convert text to lowercase.
-    2. Remove URLs.
-    3. Remove email addresses.
-    4. Remove punctuation and special characters.
-    5. Normalize extra whitespace.
-    """
+    """Normalize a customer-support ticket."""
     if pd.isna(text):
         return ""
 
     text = str(text).lower()
-
-    # Remove URLs
     text = re.sub(r"https?://\S+|www\.\S+", " ", text)
-
-    # Remove email addresses
     text = re.sub(r"\b[\w.-]+@[\w.-]+\.\w+\b", " ", text)
-
-    # Keep letters, numbers, and spaces
     text = re.sub(r"[^a-z0-9\s]", " ", text)
-
-    # Normalize whitespace
     text = re.sub(r"\s+", " ", text).strip()
 
     return text
 
 
 def preprocess_tickets(tickets):
-    """
-    Clean ticket text and prepare the dataset for classification.
-    """
+    """Clean ticket text and prepare the dataset."""
     required_columns = {"ticket_id", "ticket_text", "category"}
-
     missing_columns = required_columns - set(tickets.columns)
 
     if missing_columns:
@@ -48,10 +38,8 @@ def preprocess_tickets(tickets):
         )
 
     result = tickets.copy()
-
     result["ticket_text_clean"] = result["ticket_text"].apply(clean_text)
 
-    # Remove rows with empty text or missing category
     result = result.dropna(subset=["category"])
     result = result[result["ticket_text_clean"].str.len() > 0]
 
@@ -59,7 +47,72 @@ def preprocess_tickets(tickets):
 
 
 def save_processed_tickets(tickets, output_path):
-    """
-    Save preprocessed tickets to a CSV file.
-    """
+    """Save preprocessed tickets."""
     tickets.to_csv(output_path, index=False)
+
+
+def build_tfidf_model():
+    """Build a TF-IDF and Logistic Regression classification pipeline."""
+    model = Pipeline([
+        (
+            "tfidf",
+            TfidfVectorizer(
+                ngram_range=(1, 2),
+                max_features=10000,
+                sublinear_tf=True,
+                min_df=1,
+            ),
+        ),
+        (
+            "classifier",
+            LogisticRegression(
+                max_iter=2000,
+                class_weight="balanced",
+                random_state=42,
+            ),
+        ),
+    ])
+
+    return model
+
+
+def train_tfidf_classifier(tickets):
+    """Train and evaluate the ticket classification model."""
+    X = tickets["ticket_text_clean"]
+    y = tickets["category"]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.20,
+        random_state=42,
+        stratify=y,
+    )
+
+    model = build_tfidf_model()
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+
+    accuracy = accuracy_score(y_test, predictions)
+
+    report = classification_report(
+        y_test,
+        predictions,
+        zero_division=0,
+    )
+
+    matrix = confusion_matrix(
+        y_test,
+        predictions,
+        labels=model.classes_,
+    )
+
+    return {
+        "model": model,
+        "accuracy": accuracy,
+        "report": report,
+        "confusion_matrix": matrix,
+        "y_test": y_test,
+        "predictions": predictions,
+    }
